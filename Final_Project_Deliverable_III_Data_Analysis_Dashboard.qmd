@@ -1,0 +1,458 @@
+---
+title: "Deliverable_III_Data_Analysis_Dashboard"
+author: "Kai Wang, Nathan Tesfatsion, Lukman Bendawi"
+date: 12/07/2026
+format: 
+  dashboard: 
+    theme: yeti
+    embed-resources: true
+---
+
+```{r}
+#| include: false
+
+library(ggplot2)
+library(plotly)
+
+knitr::opts_chunk$set(
+  render = function(x, ...) {
+    if (inherits(x, "ggplot")) {
+      x <- ggplotly(x)
+    }
+    knitr::knit_print(x, ...)
+  }
+)
+```
+
+
+# Part I: Overview
+
+## Row {height=45%}
+
+### Topical Overview
+
+**Topical Overview** 
+
+Kickoffs have been one of the most dangerous plays in football, and the NFL has changed policies repeatedly to improve player safety. In 2016, the league moved the spot of the ball after a touchback from the 20 to the 25-yard line to help encourage more touchbacks and fewer high-speed collisions. Further kickoff changes took effect in 2018, and in 2024 the league replaced the traditional kickoff with a "dynamic kickoff" in which the coverage and return teams line up only a few yards apart and cannot move until the ball is caught or hits the ground. Our project covers whether these changes are visible in the data, both in how kickoffs are played and in the number of concussions reported across the league.
+
+**To explore this, we organized our analysis around three big picture questions:**
+
+**1.) How have overall reported NFL concussions changed across different kickoff rule eras from 2015 to 2024?**
+
+**2.) How have kickoff touchback rates and return activity shifted following the 2018 and 2024 kickoff rule modifications?**
+
+**3.) What relationship exists between seasonal kickoff touchback percentages and total reported NFL concussions?**
+
+### Kickoff Image
+
+**Kickoff Image**
+
+![Kansas City Chiefs NFL Kickoff](NFL_Kickoff.JPG)
+
+## Row {height=35%}
+
+### Background and Why This Matters
+
+**Background and Why This Matters**
+
+The NFL publishes a running list of its [Health and Safety Related Rule Changes Since 2002](https://www.nfl.com/playerhealthandsafety/equipment-and-innovation/rules-changes/nfl-health-and-safety-related-rules-changes-since-2002) which shows that kickoff rules have been revised many times. The league has also described how its [2025 Kickoff Rules](https://www.nfl.com/news/looking-at-tweak-to-kickoff-other-rules-changes-for-2025-season) built off the 2024 dynamic kickoff experiment, which served to bring back returns while improving play safety. This question matters because concussions can have serious long-term consequences for players, and rule changes affect millions of fans and thousands of athletes at every level that follows them. If a rule change meaningfully lowers risk, it is then useful evidence for the league, players, and for anyone who decides whether to adopt similar rules at lower levels of play, for instance, a kids football league. 
+
+**Data Sources, Ethics and Limitations**
+
+We combined two datasets by season: concussion totals from the [NFL Player Health and Safety Injury Data](https://www.nfl.com/playerhealthandsafety/health-and-wellness/injury-data/injury-data) and play-by-play records from the [nflverse Data Repository](https://github.com/nflverse/nflverse-data/releases/tag/pbp). There were several limitations involved when merging these two datasets. For instance, the injury data are season-level totals, so we are not able to conclude based on only that information whether a specific kickoff caused a specific concussion, and the results show association as opposed to causation. Concussion counts could change because of better detection and reporting rules, not just because of real changes in injuries. Other safety rules were put in effect during the same period, such as helmet and tackling rules, and the 2024 era contains only one season. Finally, the injury data includes both preseason games and practices, while our kickoff counts come from regular-season and postseason plays. The data does not identify individual players which protects privacy but means we cannot assess whether a specific group of players is affected differently. 
+
+# Part I: Data Context
+
+## Row {height=65%}
+
+### Dataset 1: NFL Injury Data (Concussions)
+
+**Dataset 1: NFL Injury Data (Concussions)**
+
+**Source:** [NFL Player Health and Safety, Injury Data](https://www.nfl.com/playerhealthandsafety/health-and-wellness/injury-data/injury-data), which is publicly available on the NFL's website. 
+
+**Creator:** This data was compiled by IQVIA, an independent company hired by the NFL, and published by the NFL.
+
+This dataset reports on concussion counts for NFL seasons from 2015 onward. Each row is one season, and the counts are split into preseason games, preseason practices, regular-season games, and regular-season practices, with totals for games, practices, and all categories combined. The concussions are those identified and reported through the NFL's medical and injury-reporting system, so the dataset records diagnosed concussions among players rather than every head impact. The original download contained 11 rows (2015-2025). We ended up keeping 10 of the complete seasons from 2015 to 2024 since the 2025 season was incomplete. In 2020, there were no preseason games due to the COVID-19 pandemic, so we recorded that value as 0. The dataset covers the NFL in the United States. The main strength of this dataset is that it comes from a consistent league-wide verified source, so it covers the whole population of NFL players we are analyzing rather than just a sample. Its main weakness is that it only contains yearly totals and doesn't include player, play, or position detail. The counts depend on how concussions are detected and reported, which has changed over time.
+
+### Dataset 2: NFL Play-by-Play Data
+
+**Dataset 2: NFL Play-by-Play Data**
+
+**Source:** [nflverse Play-by-Play Data](https://github.com/nflverse/nflverse-data/releases/tag/pbp), with a [Data Dictionary](https://nflreadr.nflverse.com/articles/dictionary_pbp.html).
+
+**Creator:** The nflverse is an open-source community that publishes NFL play data cleaned from official league data. 
+
+This dataset records every play in NFL games, and each row is one play, with variables such as season, type of play, yardage, and whether a kickoff resulted in a touchback. We loaded ten season files from 2015 through 2024, which altogether contain 483,605 plays, and filtered them to kickoff plays to measure kickoff activity. After filtering, we have 28,051 kickoffs across the ten seasons. The data covers regular-season and postseason games played in the United States. Since it includes every play rather than a sample, it gives us a complete picture of how kickoffs were actually played. The data has two main limitations. First, it does not record injuries, so we cannot say which kickoffs led to concussions. Second, a few values are missing (four `return_yards` values for 2024 kickoffs), which we excluded from our averages.
+
+## Row {height=35%}
+
+### How the Datasets Fit Together
+
+**How the Datasets Fit Together**
+
+Both datasets are organized by NFL season, so we use season as the shared key and join them into one table with a single row per season. This lets us compare how kickoffs changed (touchback percentage and average return yards) with how concussion totals have changed over the same ten year time frame. The match is imperfect as the two sources do not exactly cover the same games, as noted in our Overview section. Therefore, we treat the comparison as a visualization of trends rather than precise accounting.
+
+# Part I: Group Information
+
+## Row {height=35%}
+
+### About Our Group
+
+**About Our Group**
+
+Our group is interested in how NFL kickoff rule changes relate to player safety and concussions from 2015 to 2024.
+
+**Lab Section and TA**
+
+**Lab Section:** AC  
+**Lab Time:** 12:30 PM – 1:20 PM  
+**TA:** Jiayin Yu
+
+### Group Members
+
+**Group Members**
+
+**Kai Wang** (Information School, University of Washington; kbwang@uw.edu)
+
+Kai is interested in how NFL kickoff rules have changed and how they affect players. He is also interested in using data to find patterns and understand real-world problems.
+
+**Lukman Bendawi** (Pre-Major, Informatics, University of Washington; lukmanb@uw.edu)
+
+Lukman is interested in understanding how NFL rule changes relate to concussions and player safety. He is interested in Informatics and learning how programming and data can help solve problems.
+
+**Nathan Tesfatsion** (Information School, University of Washington; nbt2@uw.edu)
+
+Nathan is interested in comparing NFL concussion numbers over different seasons. He is also interested in data analysis and how it can be used to understand trends.
+
+# Part II: Q1 - Concussions by Rule Era
+
+## Row {height=65%}
+
+### Reported NFL Concussions by Season
+
+**Reported NFL Concussions by Season**
+
+```{r}
+#| message: false
+#| warning: false
+
+library(tidyverse)
+
+injury_data <- read_csv("nfl_injury_data.csv", na = c("", "NA", "N/A")) %>%
+  mutate(Year = as.numeric(Year),
+         `Combined Total` = as.numeric(`Combined Total`)) %>%
+  filter(Year >= 2015, Year <= 2024) %>%
+  select(Year, `Combined Total`) %>%
+  rename(season = Year, concussions = `Combined Total`) %>%
+  mutate(rule_era = case_when(
+    season == 2015 ~ "2015: Before changes",
+    season <= 2017 ~ "2016-2017: Touchback rule",
+    season <= 2023 ~ "2018-2023: Kickoff changes",
+    season == 2024 ~ "2024: Dynamic kickoff"
+  )) %>%
+  arrange(season)
+
+concussion_eras <- injury_data %>%
+  group_by(rule_era) %>%
+  summarize(average_concussions = mean(concussions),
+            .groups = "drop")
+```
+
+```{r}
+ggplot(injury_data, aes(x = season, y = concussions)) +
+  geom_line(color = "gray40") +
+  geom_point(aes(color = rule_era), size = 4) +
+  scale_x_continuous(breaks = 2015:2024) +
+  labs(title = "Total Reported NFL Concussions, 2015-2024",
+       x = "NFL Season",
+       y = "Number of Reported Concussions",
+       color = "Kickoff Rule Era") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+## Row {height=35%}
+
+### Question 1: 
+
+**Question 1: How have overall reported NFL concussions changed across different kickoff rule eras from 2015 to 2024?**
+
+The line graph shows how the total number of reported concussions changed each season. The different colors represent the years under each kickoff rule. This makes it easier to compare the years before and after the rule changes.
+
+The average number of concussions per season was `r round(concussion_eras$average_concussions[1], 1)` in 2015, `r round(concussion_eras$average_concussions[2], 1)` in 2016-2017, `r round(concussion_eras$average_concussions[3], 1)` in 2018-2023, and `r round(concussion_eras$average_concussions[4], 1)` in 2024.
+
+From 2015 to 2024, the total number of reported concussions changed from `r injury_data$concussions[injury_data$season == 2015]` to `r injury_data$concussions[injury_data$season == 2024]`.
+
+It is important to understand that these numbers represent all reported NFL concussions, not just concussions caused by kickoffs. Other safety rules and the cancellation of preseason games in 2020 may have also affected these numbers.
+
+We used case_when() to separate the seasons into different rule eras. This helped us compare the average number of concussions during each period. An alternative would be to filter each group of years separately, but this would require more code.
+
+# Part II: Q2 - Touchbacks and Returns
+
+## Row {height=60%}
+
+### Kickoff Touchback Percentage
+
+**Kickoff Touchback Percentage**
+
+```{r}
+#| message: false
+#| warning: false
+
+pbp_2015 <- read_csv("play_by_play_2015.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2016 <- read_csv("play_by_play_2016.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2017 <- read_csv("play_by_play_2017.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2018 <- read_csv("play_by_play_2018.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2019 <- read_csv("play_by_play_2019.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2020 <- read_csv("play_by_play_2020.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2021 <- read_csv("play_by_play_2021.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2022 <- read_csv("play_by_play_2022.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2023 <- read_csv("play_by_play_2023.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+pbp_2024 <- read_csv("play_by_play_2024.csv",
+  col_select = c(season, play_type, touchback, return_yards))
+
+all_plays <- bind_rows(
+  pbp_2015, pbp_2016, pbp_2017, pbp_2018,
+  pbp_2019, pbp_2020, pbp_2021, pbp_2022,
+  pbp_2023, pbp_2024
+)
+
+kickoff_summary <- all_plays %>%
+  filter(play_type == "kickoff") %>%
+  group_by(season) %>%
+  summarize(
+    kickoff_count = n(),
+    touchback_pct = mean(touchback, na.rm = TRUE) * 100,
+    average_return_yards = mean(return_yards, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  arrange(season)
+```
+
+```{r}
+ggplot(kickoff_summary, aes(x = season, y = touchback_pct)) +
+  geom_line(color = "steelblue", linewidth = 1) +
+  geom_point(color = "steelblue", size = 3) +
+  scale_x_continuous(breaks = 2015:2024) +
+  labs(title = "Touchbacks by NFL Season",
+       x = "NFL Season",
+       y = "Kickoffs Ending in Touchbacks (%)") +
+  theme_minimal()
+```
+
+### Average Kickoff Return Yards
+
+**Average Kickoff Return Yards**
+
+```{r}
+ggplot(kickoff_summary, aes(x = factor(season),
+                           y = average_return_yards)) +
+  geom_col(fill = "darkorange") +
+  labs(title = "Average Return Yards per Kickoff",
+       x = "NFL Season",
+       y = "Average Return Yards") +
+  theme_minimal()
+```
+
+### Question 2: 
+
+**Question 2: How have kickoff touchback rates and return activity shifted following the 2018 and 2024 kickoff rule modifications?**
+
+The line graph shows the percentage of kickoffs that ended in a touchback during each NFL season. The bar graph shows the average recorded return yards per kickoff. Together, these graphs help us understand how kickoff activity changed before and after the rule changes.
+
+**Touchback and Return Results**
+
+The touchback percentage changed from `r round(kickoff_summary$touchback_pct[kickoff_summary$season == 2017], 1)`% in 2017 to `r round(kickoff_summary$touchback_pct[kickoff_summary$season == 2018], 1)`% in 2018.
+
+The touchback percentage also changed from `r round(kickoff_summary$touchback_pct[kickoff_summary$season == 2023], 1)`% in 2023 to `r round(kickoff_summary$touchback_pct[kickoff_summary$season == 2024], 1)`% in 2024.
+
+The average recorded return yards per kickoff changed from `r round(kickoff_summary$average_return_yards[kickoff_summary$season == 2017], 1)` yards in 2017 to `r round(kickoff_summary$average_return_yards[kickoff_summary$season == 2018], 1)` yards in 2018.
+
+Between 2023 and 2024, the average changed from `r round(kickoff_summary$average_return_yards[kickoff_summary$season == 2023], 1)` to `r round(kickoff_summary$average_return_yards[kickoff_summary$season == 2024], 1)` yards.
+
+**Things to Keep in Mind**
+
+These comparisons help us understand whether kickoff activity changed following the new rules. However, average return yards do not directly measure the percentage of kickoffs that were returned.
+
+We included regular-season and postseason kickoffs in our analysis. Missing return-yard values were excluded from the average instead of being counted as zero.
+
+# Part II: Q3 - Touchbacks and Concussions
+
+## Row {height=60%}
+
+### Touchback Percentage vs. Reported Concussions
+
+**Touchback Percentage vs. Reported Concussions**
+
+```{r}
+nfl_summary <- injury_data %>%
+  left_join(kickoff_summary, by = "season") %>%
+  arrange(season)
+
+correlation <- cor(nfl_summary$touchback_pct,
+                   nfl_summary$concussions,
+                   use = "complete.obs")
+
+ggplot(nfl_summary, aes(x = touchback_pct,
+                        y = concussions)) +
+  geom_point(aes(color = rule_era), size = 4) +
+  geom_text(aes(label = season),
+            vjust = -1, size = 3,
+            check_overlap = TRUE) +
+  geom_smooth(method = "lm", formula = y ~ x,
+              se = FALSE, color = "gray40") +
+  labs(title = "Relationship Between Touchbacks and Concussions",
+       x = "Kickoffs Ending in Touchbacks (%)",
+       y = "Number of Reported Concussions",
+       color = "Kickoff Rule Era") +
+  theme_minimal() +
+  theme(legend.position = "bottom")
+```
+
+## Row {height=40%}
+
+### Question 3: 
+
+**Question 3: What relationship exists between seasonal kickoff touchback percentages and total reported NFL concussions?**
+
+The scatterplot shows the relationship between the percentage of kickoffs ending in touchbacks and the total number of reported concussions. Each point represents one NFL season. The different colors represent the different kickoff rule eras.
+
+The trend line helps us understand whether seasons with higher touchback percentages generally had higher or lower numbers of reported concussions.
+
+The correlation coefficient is `r round(correlation, 2)`. This represents a `r if (is.na(correlation)) "relationship that could not be calculated" else if (correlation < 0) "negative relationship" else if (correlation > 0) "positive relationship" else "relationship with no linear correlation"`.
+
+A correlation coefficient measures the strength and direction of a relationship between two numerical variables. Its values range from -1 to 1. A number closer to -1 or 1 represents a stronger linear relationship, while a number closer to zero represents a weaker linear relationship.
+
+We used correlation because it gives us a numerical measurement of the relationship instead of only relying on what we see in the scatterplot.
+
+One limitation is that our dataset only includes ten NFL seasons. The concussion data also includes injuries that happened outside of kickoffs. Therefore, we cannot conclude that changes in touchback percentages directly caused changes in concussion totals.
+
+# Coding Notes
+
+## Row {height=50%}
+
+### Basic Tools
+
+**Basic Tools** 
+
+- mutate(): We used mutate() to change data types and create a new column that separates seasons into different kickoff rule eras.
+
+- filter(): We used filter() to select the seasons between 2015 and 2024 and remove plays that were not kickoffs.
+
+- summarize(): We used summarize() to calculate average concussions, touchback percentages, and average return yards.
+
+- arrange(): We used arrange() to organize the data by season so that the results are easier to understand.
+
+**Conditional Transformation**
+
+We used case_when() to organize the NFL seasons into different groups based on the kickoff rules that were in place. This helped us compare concussion numbers across different periods.
+
+An alternative would be to use filter() separately for each group of years. However, case_when() allows us to create all the groups within one column, making the code easier to organize.
+
+**Summary Statistics**
+
+We used cor() to calculate the correlation coefficient between touchback percentages and reported concussions. This allows us to measure the strength and direction of the relationship using a numerical value instead of only looking at the graph.
+
+## Row {height=50%}
+
+### Additional Tools
+
+**Additional Tools**
+
+- col_select: We used this option inside read_csv() to only load the columns needed for our analysis. We could have loaded the entire dataset and then used select(), but this option reduces the amount of data being loaded.
+
+- geom_smooth(): We used this function to add a trend line to the scatterplot. A regular scatterplot shows individual points, but the trend line makes the overall direction of the relationship easier to understand.
+
+- geom_text(): We used this function to label each point with its NFL season. This helps us identify individual seasons without creating a separate table.
+
+- Inline R code: We used inline R code to automatically display calculated values within our written explanations. This helps keep our explanations consistent with the actual data.
+
+The R documentation for read_csv(), geom_smooth(), and geom_text(), along with the Quarto documentation on inline R code, provides examples of how these tools work.
+
+# Part III: Summary Takeaways
+
+## Row {height=40%}
+
+### Summary by Kickoff Rule Era
+
+**Summary by Kickoff Rule Era**
+
+```{r}
+#| message: false
+#| warning: false
+
+# Average each measure within each rule era so we can compare eras side by side
+era_summary <- nfl_summary %>%
+  group_by(rule_era) %>%
+  summarize(
+    seasons = n(),
+    avg_concussions = round(mean(concussions), 1),
+    avg_touchback_pct = round(mean(touchback_pct, na.rm = TRUE), 1),
+    avg_return_yards = round(mean(average_return_yards, na.rm = TRUE), 1),
+    .groups = "drop"
+  ) %>%
+  arrange(rule_era)
+
+# Numbers we use in the takeaways below
+conc_2015 <- nfl_summary$concussions[nfl_summary$season == 2015]
+conc_2024 <- nfl_summary$concussions[nfl_summary$season == 2024]
+tb_2023 <- nfl_summary$touchback_pct[nfl_summary$season == 2023]
+tb_2024 <- nfl_summary$touchback_pct[nfl_summary$season == 2024]
+
+as.data.frame(era_summary)
+```
+
+### Why We Made This Table
+
+**Why We Made This Table** 
+
+Our earlier pages looked at one thing at a time. This table puts everything together so we can see each rule era in one place. We used averages instead of totals because some eras last six seasons and others only one, so totals would make the longer eras look bigger.
+
+## Row {height=60%}
+
+### What We Found
+
+**What We Found**
+
+**1. Reported concussions went down in every kickoff rule era** 
+
+The average dropped from 275 in 2015 to 262 in 2016-2017, then to about 205 in 2018-2023, and to 182 in 2024. That is about a third fewer concussions by the end of our data. These totals count every concussion, not just ones from kickoffs, so the kickoff rules are only part of the story.
+
+**2. The 2024 dynamic kickoff changed kickoffs the most** 
+
+Touchbacks went from `r round(tb_2023, 1)`% in 2023 to `r round(tb_2024, 1)`% in 2024, and average return yards almost doubled, from about 5 to 9.2 yards. This means more kickoffs were being returned, which is what the new rule was meant to do.
+
+**3. Touchbacks and concussions are only loosely connected** 
+
+The correlation was `r round(correlation, 2)`, which means seasons with more touchbacks tended to have a few fewer concussions, but the link is weak to moderate. With only ten seasons, we can't say that touchbacks caused concussions to go up or down.
+
+### Limitations and Next Steps
+
+**Limitations and Next Steps**
+
+**Is our estimate too high or too low?** 
+
+We think our analysis probably *underestimates* how much kickoffs matter. Kickoffs are a small part of the game, so any change in kickoff concussions gets lost when we compare them to all concussions. At the same time, the NFL has gotten better at catching concussions over the years, which could make recent seasons look worse than they really are. 2020 also had no preseason games because of COVID-19, and 2024 is only one season, so those years are less reliable.
+
+**What we'd do next** 
+
+If we did this again, we would want data showing which concussions actually happened on kickoffs. We would also add the 2025 season and look at concussions per play instead of totals, because the season grew to 17 games in 2021.
